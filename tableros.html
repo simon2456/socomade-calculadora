@@ -465,11 +465,15 @@ footer.site{background:var(--green);color:#cfe0cf}
         var fits0 = ew0<=sheetW && eh0<=sheetH;
         var fits1 = ew1<=sheetW && eh1<=sheetH;
         if(!fits0 && !fits1){ errors.push(p.label||('Pieza '+(pi+1))); continue; }
-        var ew,eh;
-        if(fits0 && fits1){ if(eh0<=eh1){ew=ew0;eh=eh0;} else {ew=ew1;eh=eh1;} }
-        else if(fits0){ ew=ew0; eh=eh0; }
-        else { ew=ew1; eh=eh1; }
-        instances.push({ w:p.w, h:p.h, ew:ew, eh:eh, label:p.label||('Pieza '+(pi+1)), pieceIndex:pi });
+        var ew,eh,rotated;
+        if(fits0 && fits1){ if(eh0<=eh1){ew=ew0;eh=eh0;rotated=false;} else {ew=ew1;eh=eh1;rotated=true;} }
+        else if(fits0){ ew=ew0; eh=eh0; rotated=false; }
+        else { ew=ew1; eh=eh1; rotated=true; }
+        // drawW/drawH is the footprint as actually placed (swapped when rotated);
+        // w/h stay the dimensions the customer typed in, for the label.
+        var drawW = rotated ? p.h : p.w;
+        var drawH = rotated ? p.w : p.h;
+        instances.push({ w:p.w, h:p.h, drawW:drawW, drawH:drawH, rotated:rotated, ew:ew, eh:eh, label:p.label||('Pieza '+(pi+1)), pieceIndex:pi });
       }
     });
     instances.sort(function(a,b){ return b.eh - a.eh; });
@@ -485,7 +489,7 @@ footer.site{background:var(--green);color:#cfe0cf}
         for (var k=0;k<sh.shelves.length;k++){
           var shelf = sh.shelves[k];
           if (shelf.usedW + inst.ew <= sheetW+1e-6 && inst.eh <= shelf.h+1e-6){
-            shelf.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:shelf.usedW,y:shelf.y });
+            shelf.items.push({ w:inst.w,h:inst.h,drawW:inst.drawW,drawH:inst.drawH,rotated:inst.rotated,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:shelf.usedW,y:shelf.y });
             shelf.usedW += inst.ew;
             placed = true;
             break;
@@ -496,13 +500,13 @@ footer.site{background:var(--green);color:#cfe0cf}
         var last = sheets[sheets.length-1];
         if (last.usedH + inst.eh <= sheetH+1e-6){
           var shelf1 = { y:last.usedH, h:inst.eh, usedW:inst.ew, items:[] };
-          shelf1.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:shelf1.y });
+          shelf1.items.push({ w:inst.w,h:inst.h,drawW:inst.drawW,drawH:inst.drawH,rotated:inst.rotated,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:shelf1.y });
           last.shelves.push(shelf1);
           last.usedH += inst.eh;
         } else {
           var s2 = newSheet();
           var shelf2 = { y:0, h:inst.eh, usedW:inst.ew, items:[] };
-          shelf2.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:0 });
+          shelf2.items.push({ w:inst.w,h:inst.h,drawW:inst.drawW,drawH:inst.drawH,rotated:inst.rotated,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:0 });
           s2.shelves.push(shelf2);
           s2.usedH = inst.eh;
           sheets.push(s2);
@@ -656,11 +660,12 @@ footer.site{background:var(--green);color:#cfe0cf}
       sheet.shelves.forEach(function(shelf){
         shelf.items.forEach(function(it){
           var color = PALETTE[it.pieceIndex % PALETTE.length];
-          var fontSize = Math.max(14, Math.min(it.w, it.h) * 0.11);
-          var showText = (it.w * it.h) > (material.w*material.h*0.01);
+          var fontSize = Math.max(14, Math.min(it.drawW, it.drawH) * 0.11);
+          var showText = (it.drawW * it.drawH) > (material.w*material.h*0.01);
+          var label = it.w+'×'+it.h + (it.rotated ? ' ⟲' : '');
           rects += '<g class="piece-rect">' +
-            '<rect x="'+it.x+'" y="'+it.y+'" width="'+it.w+'" height="'+it.h+'" fill="'+color+'" fill-opacity="0.22" stroke="'+color+'" stroke-width="4"></rect>' +
-            (showText ? '<text x="'+(it.x+it.w/2)+'" y="'+(it.y+it.h/2)+'" font-size="'+fontSize+'" text-anchor="middle" dominant-baseline="middle">'+it.w+'×'+it.h+'</text>' : '') +
+            '<rect x="'+it.x+'" y="'+it.y+'" width="'+it.drawW+'" height="'+it.drawH+'" fill="'+color+'" fill-opacity="0.22" stroke="'+color+'" stroke-width="4"></rect>' +
+            (showText ? '<text x="'+(it.x+it.drawW/2)+'" y="'+(it.y+it.drawH/2)+'" font-size="'+fontSize+'" text-anchor="middle" dominant-baseline="middle">'+label+'</text>' : '') +
             '</g>';
         });
       });
