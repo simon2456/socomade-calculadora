@@ -20,6 +20,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--green-ink);font-family:'Roboto',Arial,sans-serif;font-size:15.5px;line-height:1.65}
 h1,h2,h3,h4{font-family:'Roboto Slab',Georgia,serif;color:var(--green);font-weight:700;margin:0;text-wrap:balance}
 a{color:var(--orange)}
@@ -867,6 +868,11 @@ footer.site{background:var(--green);color:#cfe0cf}
   }
   document.getElementById('closeModal').addEventListener('click', function(){ modalOverlay.hidden = true; });
   modalOverlay.addEventListener('click', function(e){ if (e.target === modalOverlay) modalOverlay.hidden = true; });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (!modalOverlay.hidden) modalOverlay.hidden = true;
+    else if (cartDrawer.hasAttribute('data-open')) closeCart();
+  });
   tabs.forEach(function(tab){
     tab.addEventListener('click', function(){
       tabs.forEach(function(t){ t.classList.remove('active'); });
