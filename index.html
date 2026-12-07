@@ -1,0 +1,483 @@
+<title>Calculadora de Corte</title>
+<style>
+/*
+  Layout concept: workshop spec-sheet — a configurator rail (material, lista de
+  corte, opciones) on the left feeds a live cutting-diagram result on the
+  right; stacks to one column on phone. Visual language borrows from timber
+  tally marks and cut sheets: condensed display face for numbers/headings,
+  plain grotesque for UI text, mono for every measurement so digits line up
+  like a spec sheet.
+*/
+:root{
+  --bg:#EDE7D9;
+  --surface:#FBF8F1;
+  --surface-2:#E3DCC9;
+  --fg:#1E1A15;
+  --fg-muted:#6E6353;
+  --border:#D8CFB8;
+  --accent:#3F6B52;
+  --accent-ink:#F4F1E6;
+  --accent-soft:#DCE6DD;
+  --ochre:#C1842B;
+  --danger:#B23B2E;
+  --danger-soft:#F3DCD8;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15120E;
+    --surface:#1F1B15;
+    --surface-2:#2A251D;
+    --fg:#EDE7D9;
+    --fg-muted:#A89C87;
+    --border:#39332A;
+    --accent:#74AD8C;
+    --accent-ink:#10231A;
+    --accent-soft:#223A2D;
+    --ochre:#D79B45;
+    --danger:#E2776A;
+    --danger-soft:#3A221F;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15120E;
+  --surface:#1F1B15;
+  --surface-2:#2A251D;
+  --fg:#EDE7D9;
+  --fg-muted:#A89C87;
+  --border:#39332A;
+  --accent:#74AD8C;
+  --accent-ink:#10231A;
+  --accent-soft:#223A2D;
+  --ochre:#D79B45;
+  --danger:#E2776A;
+  --danger-soft:#3A221F;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:'IBM Plex Sans',system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:20px;padding-block:28px 60px}
+h1,h2,h3{font-family:'Big Shoulders Display','Archivo Black',Impact,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance;margin:0}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* header */
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:18px;border-bottom:2px solid var(--fg)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:34px;height:34px;border-radius:6px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-family:'Big Shoulders Display',sans-serif;font-weight:700;font-size:20px;flex:none}
+.brand-name{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-muted)}
+h1{font-size:clamp(26px,4vw,38px);line-height:.95}
+.tag{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--fg-muted);border:1px solid var(--border);border-radius:999px;padding:5px 11px;white-space:nowrap}
+.sub{color:var(--fg-muted);max-width:60ch;margin-top:6px;font-size:14.5px}
+.theme-btn{border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+
+/* grid */
+.grid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px}
+.card + .card{margin-top:16px}
+.card h2{font-size:15px;color:var(--fg-muted);letter-spacing:.06em;margin-bottom:12px}
+
+/* material cards */
+.materials{display:flex;flex-direction:column;gap:8px}
+.mat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--surface);transition:border-color .15s,background .15s}
+.mat:hover{border-color:var(--accent)}
+.mat.active{border-color:var(--accent);background:var(--accent-soft)}
+.mat-name{font-weight:600;font-size:13.5px}
+.mat-dims{grid-column:1;font-size:12px;color:var(--fg-muted)}
+.mat-price{grid-row:1/3;font-size:14px;align-self:center;white-space:nowrap}
+.note{font-size:11.5px;color:var(--fg-muted);margin-top:10px;line-height:1.5}
+
+/* pieces table */
+.piece-row{display:grid;grid-template-columns:1fr 64px 64px 52px 28px;gap:6px;align-items:center;margin-bottom:6px}
+.piece-row input{width:100%;min-width:0}
+.col-h{display:grid;grid-template-columns:1fr 64px 64px 52px 28px;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted);margin-bottom:6px}
+input[type=text],input[type=number]{background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--fg);padding:7px 8px;font-size:13px;font-family:'IBM Plex Mono',monospace}
+input[type=text]{font-family:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.rm-btn{background:none;border:1px solid var(--border);border-radius:7px;color:var(--danger);cursor:pointer;height:30px;font-size:14px;line-height:1}
+.add-btn{margin-top:4px;width:100%;background:var(--surface-2);border:1px dashed var(--border);border-radius:8px;padding:9px;font-size:13px;color:var(--fg);cursor:pointer;font-family:inherit}
+.add-btn:hover{border-color:var(--accent);color:var(--accent)}
+.example-badge{display:inline-block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ochre);border:1px solid var(--ochre);border-radius:999px;padding:3px 9px;margin-bottom:10px}
+
+/* options */
+.opt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.opt-row:last-child{border-bottom:none}
+.opt-label{font-size:13px}
+.opt-label small{display:block;color:var(--fg-muted);font-size:11.5px;margin-top:2px}
+.opt-price{width:84px;text-align:right}
+.switch{position:relative;width:38px;height:22px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;background:var(--border);border-radius:999px;transition:background .15s}
+.switch .thumb{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track + .thumb{transform:translateX(16px)}
+.kerf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:4px}
+.kerf-row input{width:70px;text-align:right}
+
+/* results */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.stat.highlight{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.stat-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--fg-muted)}
+.stat.highlight .stat-label{color:var(--accent-ink);opacity:.8}
+.stat-value{font-family:'Big Shoulders Display',sans-serif;font-size:26px;line-height:1.1;margin-top:3px;font-variant-numeric:tabular-nums}
+.stat-value.small{font-size:16px;font-family:'IBM Plex Mono',monospace;font-weight:600}
+.stat-sub{font-size:11px;color:var(--fg-muted);margin-top:2px}
+.stat.highlight .stat-sub{color:var(--accent-ink);opacity:.75}
+
+.warn{display:flex;gap:8px;align-items:flex-start;background:var(--danger-soft);border:1px solid var(--danger);color:var(--danger);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:16px}
+
+.sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.sheet-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px}
+.sheet-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.sheet-head b{font-family:'Big Shoulders Display',sans-serif;font-size:16px}
+.sheet-head span{font-size:11px;color:var(--fg-muted)}
+svg.sheet{width:100%;height:auto;display:block;background:var(--surface-2);border-radius:6px;aspect-ratio:var(--ar,1520/2440)}
+.piece-rect text{font-family:'IBM Plex Mono',monospace;fill:var(--fg)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:14px 0 18px;font-size:12px}
+.legend-item{display:flex;align-items:center;gap:6px}
+.swatch{width:11px;height:11px;border-radius:3px;flex:none}
+
+footer.foot{margin-top:28px;font-size:11.5px;color:var(--fg-muted);line-height:1.6;border-top:1px solid var(--border);padding-top:14px}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div class="brand-name">Socomade · Tableros</div>
+      </div>
+      <h1>Calculadora de Corte</h1>
+      <p class="sub">Elige el tablero, ingresa las medidas que necesitas y la calculadora arma el plan de corte: cuántas planchas comprar, el diagrama de aprovechamiento y el costo total.</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: configurator -->
+    <div>
+      <div class="card">
+        <h2>1 · Tipo de tablero</h2>
+        <div class="materials" id="materials"></div>
+        <p class="note">Precios y medidas de referencia para esta demo. Conectado a Socomade, esta lista se llena sola desde el catálogo y stock real.</p>
+      </div>
+
+      <div class="card">
+        <h2>2 · Lista de corte</h2>
+        <span class="example-badge">Ejemplo precargado</span>
+        <div class="col-h"><span>Pieza</span><span>Ancho</span><span>Alto</span><span>Cant.</span><span></span></div>
+        <div id="pieceRows"></div>
+        <button class="add-btn" id="addPiece" type="button">+ Agregar pieza</button>
+      </div>
+
+      <div class="card">
+        <h2>3 · Opciones</h2>
+        <div class="kerf-row">
+          <label class="opt-label" for="kerf">Grosor de sierra (kerf)<small>Espacio que pierde cada corte</small></label>
+          <input type="number" id="kerf" class="mono" value="3" min="0" max="10" step="1">
+        </div>
+        <div class="opt-row">
+          <label class="opt-label" for="toggleCorte">Servicio de corte<small>Cobro por metro lineal cortado</small></label>
+          <input type="number" id="precioCorte" class="opt-price mono" value="450" min="0" step="10">
+          <label class="switch"><input type="checkbox" id="toggleCorte" checked><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="opt-row">
+          <label class="opt-label" for="toggleCanto">Tapacanto (cantos)<small>Cobro por metro lineal de canto</small></label>
+          <input type="number" id="precioCanto" class="opt-price mono" value="600" min="0" step="10">
+          <label class="switch"><input type="checkbox" id="toggleCanto"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div>
+      <div class="card" id="warnCard" hidden></div>
+
+      <div class="card">
+        <h2>Resumen</h2>
+        <div class="stats" id="stats"></div>
+      </div>
+
+      <div class="card">
+        <h2>Diagrama de corte</h2>
+        <div class="legend" id="legend"></div>
+        <div class="sheets" id="sheets"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    Ejemplo funcional construido para esta propuesta — nesting por estantes (shelf packing) con rotación automática de piezas. La versión integrada al sitio de Socomade usaría precios y stock reales, guardaría cotizaciones y las enviaría directo a WhatsApp o al cotizador con IA.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var MATERIALS = [
+    { id:'melamina15', name:'Melamina Ecoplus 15 mm', w:1520, h:2440, price:36990 },
+    { id:'mdf18',       name:'MDF Trupán 18 mm',        w:1520, h:2440, price:42990 },
+    { id:'terciado15',  name:'Terciado Estructural 15 mm', w:1220, h:2440, price:28500 },
+    { id:'osb11',       name:'OSB 11 mm',               w:1220, h:2440, price:19900 },
+    { id:'durolac18',   name:'Durolac Melamínico 18 mm', w:1520, h:2440, price:39900 }
+  ];
+
+  var PALETTE = ['#3F6B52','#C1842B','#6E8FAE','#9A5B8F','#B2542E','#5C7A3A','#7C6A9C'];
+
+  var state = {
+    material: MATERIALS[0].id,
+    kerf: 3,
+    cutOn: true,
+    cutPrice: 450,
+    bandOn: false,
+    bandPrice: 600,
+    pieces: [
+      { id:1, label:'Lateral mueble', w:580, h:720, qty:4 },
+      { id:2, label:'Repisa',         w:580, h:300, qty:6 },
+      { id:3, label:'Puerta',         w:396, h:720, qty:2 },
+      { id:4, label:'Fondo',          w:580, h:720, qty:2 }
+    ]
+  };
+  var nextId = 5;
+
+  function clp(n){
+    return new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n);
+  }
+
+  // ---------- nesting ----------
+  function nest(pieces, sheetW, sheetH, kerf){
+    var instances = [];
+    var errors = [];
+    pieces.forEach(function(p, pi){
+      for (var i=0;i<p.qty;i++){
+        var ew0=p.w+kerf, eh0=p.h+kerf;
+        var ew1=p.h+kerf, eh1=p.w+kerf;
+        var fits0 = ew0<=sheetW && eh0<=sheetH;
+        var fits1 = ew1<=sheetW && eh1<=sheetH;
+        if(!fits0 && !fits1){ errors.push(p.label||('Pieza '+(pi+1))); continue; }
+        var ew,eh;
+        if(fits0 && fits1){ if(eh0<=eh1){ew=ew0;eh=eh0;} else {ew=ew1;eh=eh1;} }
+        else if(fits0){ ew=ew0; eh=eh0; }
+        else { ew=ew1; eh=eh1; }
+        instances.push({ w:p.w, h:p.h, ew:ew, eh:eh, label:p.label||('Pieza '+(pi+1)), pieceIndex:pi });
+      }
+    });
+    instances.sort(function(a,b){ return b.eh - a.eh; });
+
+    var sheets = [];
+    function newSheet(){ return { shelves:[], usedH:0 }; }
+    sheets.push(newSheet());
+
+    instances.forEach(function(inst){
+      var placed=false;
+      for (var s=0;s<sheets.length && !placed;s++){
+        var sh = sheets[s];
+        for (var k=0;k<sh.shelves.length;k++){
+          var shelf = sh.shelves[k];
+          if (shelf.usedW + inst.ew <= sheetW+1e-6 && inst.eh <= shelf.h+1e-6){
+            shelf.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:shelf.usedW,y:shelf.y });
+            shelf.usedW += inst.ew;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if(!placed){
+        var last = sheets[sheets.length-1];
+        if (last.usedH + inst.eh <= sheetH+1e-6){
+          var shelf1 = { y:last.usedH, h:inst.eh, usedW:inst.ew, items:[] };
+          shelf1.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:shelf1.y });
+          last.shelves.push(shelf1);
+          last.usedH += inst.eh;
+        } else {
+          var s2 = newSheet();
+          var shelf2 = { y:0, h:inst.eh, usedW:inst.ew, items:[] };
+          shelf2.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:0 });
+          s2.shelves.push(shelf2);
+          s2.usedH = inst.eh;
+          sheets.push(s2);
+        }
+      }
+    });
+
+    return { sheets:sheets, errors:errors };
+  }
+
+  // ---------- render: materials ----------
+  var materialsEl = document.getElementById('materials');
+  function renderMaterials(){
+    materialsEl.innerHTML = '';
+    MATERIALS.forEach(function(m){
+      var div = document.createElement('div');
+      div.className = 'mat' + (m.id===state.material ? ' active' : '');
+      div.setAttribute('role','button');
+      div.tabIndex = 0;
+      div.innerHTML = '<span class="mat-name">'+m.name+'</span>'+
+        '<span class="mat-price mono">'+clp(m.price)+'</span>'+
+        '<span class="mat-dims mono">'+m.w+' × '+m.h+' mm</span>';
+      div.addEventListener('click', function(){ state.material = m.id; renderMaterials(); recalc(); });
+      materialsEl.appendChild(div);
+    });
+  }
+
+  // ---------- render: piece rows ----------
+  var rowsEl = document.getElementById('pieceRows');
+  function renderRows(){
+    rowsEl.innerHTML = '';
+    state.pieces.forEach(function(p){
+      var row = document.createElement('div');
+      row.className = 'piece-row';
+      row.innerHTML =
+        '<input type="text" data-field="label" value="'+p.label.replace(/"/g,'&quot;')+'">' +
+        '<input type="number" class="mono" data-field="w" value="'+p.w+'" min="1">' +
+        '<input type="number" class="mono" data-field="h" value="'+p.h+'" min="1">' +
+        '<input type="number" class="mono" data-field="qty" value="'+p.qty+'" min="1">' +
+        '<button class="rm-btn" type="button" title="Quitar">×</button>';
+      var inputs = row.querySelectorAll('input');
+      inputs.forEach(function(inp){
+        inp.addEventListener('input', function(){
+          var field = inp.getAttribute('data-field');
+          var val = (field==='label') ? inp.value : Math.max(1, parseFloat(inp.value)||0);
+          p[field] = val;
+          recalc();
+        });
+      });
+      row.querySelector('.rm-btn').addEventListener('click', function(){
+        state.pieces = state.pieces.filter(function(x){ return x.id!==p.id; });
+        renderRows();
+        recalc();
+      });
+      rowsEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('addPiece').addEventListener('click', function(){
+    state.pieces.push({ id:nextId++, label:'Pieza nueva', w:300, h:300, qty:1 });
+    renderRows();
+    recalc();
+  });
+
+  // ---------- options wiring ----------
+  document.getElementById('kerf').addEventListener('input', function(e){ state.kerf = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+  document.getElementById('toggleCorte').addEventListener('change', function(e){ state.cutOn = e.target.checked; recalc(); });
+  document.getElementById('precioCorte').addEventListener('input', function(e){ state.cutPrice = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+  document.getElementById('toggleCanto').addEventListener('change', function(e){ state.bandOn = e.target.checked; recalc(); });
+  document.getElementById('precioCanto').addEventListener('input', function(e){ state.bandPrice = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+
+  // ---------- results ----------
+  var statsEl = document.getElementById('stats');
+  var sheetsEl = document.getElementById('sheets');
+  var legendEl = document.getElementById('legend');
+  var warnCard = document.getElementById('warnCard');
+
+  function statTile(label, value, sub, highlight){
+    var d = document.createElement('div');
+    d.className = 'stat' + (highlight ? ' highlight' : '');
+    d.innerHTML = '<div class="stat-label">'+label+'</div><div class="stat-value'+(String(value).length>6?' small':'')+'">'+value+'</div>'+(sub?'<div class="stat-sub">'+sub+'</div>':'');
+    return d;
+  }
+
+  function recalc(){
+    var material = MATERIALS.find(function(m){ return m.id===state.material; });
+    var validPieces = state.pieces.filter(function(p){ return p.w>0 && p.h>0 && p.qty>0; });
+    var result = nest(validPieces, material.w, material.h, state.kerf);
+
+    // warnings
+    if (result.errors.length){
+      warnCard.hidden = false;
+      warnCard.innerHTML = '<div class="warn">⚠ Estas piezas no caben en ningún sentido dentro de la plancha elegida: <b>'+result.errors.join(', ')+'</b>. Prueba un tablero de mayor tamaño o reduce la medida.</div>';
+    } else {
+      warnCard.hidden = true;
+      warnCard.innerHTML = '';
+    }
+
+    var sheetsNeeded = result.sheets.length;
+    var sheetsCost = sheetsNeeded * material.price;
+
+    var cutMeters = 0;
+    validPieces.forEach(function(p){ cutMeters += 2*(p.w+p.h)/1000 * p.qty; });
+    var cutCost = state.cutOn ? cutMeters * state.cutPrice : 0;
+    var bandCost = state.bandOn ? cutMeters * state.bandPrice : 0;
+    var total = sheetsCost + cutCost + bandCost;
+
+    var usefulArea = validPieces.reduce(function(a,p){ return a + p.w*p.h*p.qty; }, 0);
+    var totalArea = sheetsNeeded * material.w * material.h;
+    var waste = totalArea>0 ? 100*(1-usefulArea/totalArea) : 0;
+
+    // stats
+    statsEl.innerHTML = '';
+    statsEl.appendChild(statTile('Planchas necesarias', sheetsNeeded, material.name, true));
+    statsEl.appendChild(statTile('Costo tableros', clp(sheetsCost)));
+    if (state.cutOn) statsEl.appendChild(statTile('Corte', clp(cutCost), cutMeters.toFixed(1)+' m lineales'));
+    if (state.bandOn) statsEl.appendChild(statTile('Cantos', clp(bandCost), cutMeters.toFixed(1)+' m lineales'));
+    statsEl.appendChild(statTile('Desperdicio', waste.toFixed(0)+'%'));
+    statsEl.appendChild(statTile('Total estimado', clp(total)));
+
+    // legend
+    legendEl.innerHTML = '';
+    validPieces.forEach(function(p, i){
+      var item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = '<span class="swatch" style="background:'+PALETTE[i % PALETTE.length]+'"></span>'+p.label;
+      legendEl.appendChild(item);
+    });
+
+    // sheet diagrams
+    sheetsEl.innerHTML = '';
+    result.sheets.forEach(function(sheet, si){
+      var card = document.createElement('div');
+      card.className = 'sheet-card';
+      var ar = material.w + '/' + material.h;
+      var rects = '';
+      sheet.shelves.forEach(function(shelf){
+        shelf.items.forEach(function(it){
+          var color = PALETTE[it.pieceIndex % PALETTE.length];
+          var fontSize = Math.max(14, Math.min(it.w, it.h) * 0.11);
+          var showText = (it.w * it.h) > (material.w*material.h*0.01);
+          rects += '<g class="piece-rect">' +
+            '<rect x="'+it.x+'" y="'+it.y+'" width="'+it.w+'" height="'+it.h+'" fill="'+color+'" fill-opacity="0.28" stroke="'+color+'" stroke-width="4"></rect>' +
+            (showText ? '<text x="'+(it.x+it.w/2)+'" y="'+(it.y+it.h/2)+'" font-size="'+fontSize+'" text-anchor="middle" dominant-baseline="middle">'+it.w+'×'+it.h+'</text>' : '') +
+            '</g>';
+        });
+      });
+      card.innerHTML =
+        '<div class="sheet-head"><b>Plancha '+(si+1)+' / '+result.sheets.length+'</b><span class="mono">'+material.w+' × '+material.h+' mm</span></div>' +
+        '<svg class="sheet" style="--ar:'+ar+'" viewBox="0 0 '+material.w+' '+material.h+'" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="0" y="0" width="'+material.w+'" height="'+material.h+'" fill="none" stroke="currentColor" stroke-width="6" opacity="0.4"></rect>' +
+        rects + '</svg>';
+      sheetsEl.appendChild(card);
+    });
+  }
+
+  // ---------- theme toggle (per-viewer convenience only) ----------
+  var themeBtn = document.getElementById('themeBtn');
+  function applyTheme(t){
+    if (t) document.documentElement.setAttribute('data-theme', t);
+    else document.documentElement.removeAttribute('data-theme');
+    themeBtn.textContent = (t==='dark') ? 'Modo claro' : 'Modo oscuro';
+  }
+  themeBtn.addEventListener('click', function(){
+    var cur = document.documentElement.getAttribute('data-theme');
+    var next = cur==='dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try{ localStorage.setItem('calc-theme', next); }catch(e){}
+  });
+  (function initTheme(){
+    var saved = null;
+    try{ saved = localStorage.getItem('calc-theme'); }catch(e){}
+    if (saved) applyTheme(saved);
+  })();
+
+  renderMaterials();
+  renderRows();
+  recalc();
+})();
+</script>
