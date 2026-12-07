@@ -195,7 +195,7 @@ footer.site{background:var(--green);color:#cfe0cf}
         <div class="card">
           <h3>1 · Tipo de tablero</h3>
           <div class="materials" id="materials"></div>
-          <p class="note">Precios de referencia para esta demo. Conectada al catálogo real de Socomade, esta lista se llena sola desde el stock y los precios vigentes.</p>
+          <p class="note" id="sheetStatus">Precios de referencia para esta demo.</p>
         </div>
 
         <div class="card">
@@ -283,6 +283,17 @@ footer.site{background:var(--green);color:#cfe0cf}
 <script>
 (function(){
   "use strict";
+
+  // ============================================================
+  // Conectar la calculadora a la planilla de precios (Google Sheets):
+  // 1) Sube tableros-precios.xlsx a Google Sheets.
+  // 2) Archivo > Compartir > Publicar en la web > elige la hoja
+  //    "precios" (no "Documento entero") > formato CSV > Publicar.
+  // 3) Pega aquí abajo el link que entrega Google, entre las comillas.
+  // Mientras esto quede vacío, o si la hoja no carga, la calculadora
+  // sigue funcionando con los precios de referencia de más abajo.
+  // ============================================================
+  var SHEET_CSV_URL = "";
 
   var MATERIALS = [
     { id:'melamina15', name:'Melamina Ecoplus 15 mm', w:1520, h:2440, price:36990, cat:'melamina' },
@@ -540,9 +551,93 @@ footer.site{background:var(--green);color:#cfe0cf}
     });
   }
 
+  // ---------- live pricing sheet (CSV) ----------
+  function parseCSV(text){
+    var rows = [], field = '', row = [], inQuotes = false, i = 0;
+    while (i < text.length){
+      var c = text[i];
+      if (inQuotes){
+        if (c === '"'){
+          if (text[i+1] === '"'){ field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"'){ inQuotes = true; i++; continue; }
+      if (c === ','){ row.push(field); field = ''; i++; continue; }
+      if (c === '\r'){ i++; continue; }
+      if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += c; i++;
+    }
+    if (field.length || row.length){ row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function csvToObjects(text){
+    var rows = parseCSV(text).filter(function(r){ return r.some(function(v){ return v.trim() !== ''; }); });
+    if (!rows.length) return [];
+    var headers = rows[0].map(function(h){ return h.trim().toLowerCase(); });
+    return rows.slice(1).map(function(r){
+      var obj = {};
+      headers.forEach(function(h, idx){ obj[h] = (r[idx] !== undefined ? r[idx] : '').trim(); });
+      return obj;
+    });
+  }
+
+  function dataFromRows(objRows){
+    var materials = [];
+    var options = {};
+    objRows.forEach(function(r){
+      if (r.tipo === 'material'){
+        var m = { id:r.id, name:r.nombre, cat:r.categoria, w:parseFloat(r.ancho_mm), h:parseFloat(r.alto_mm), price:parseFloat(r.valor) };
+        if (m.id && m.name && m.w > 0 && m.h > 0 && m.price >= 0) materials.push(m);
+      } else if (r.tipo === 'opcion'){
+        var v = parseFloat(r.valor);
+        if (!isNaN(v)){
+          if (r.id === 'kerf_mm') options.kerf = v;
+          if (r.id === 'precio_corte_m') options.cutPrice = v;
+          if (r.id === 'precio_canto_m') options.bandPrice = v;
+        }
+      }
+    });
+    return { materials: materials, options: options };
+  }
+
+  function setSheetStatus(msg){
+    var el = document.getElementById('sheetStatus');
+    if (el) el.textContent = msg;
+  }
+
+  function loadFromSheet(){
+    if (!SHEET_CSV_URL){ setSheetStatus('Precios de referencia para esta demo. Aún no conectada a una planilla.'); return; }
+    var url = SHEET_CSV_URL + (SHEET_CSV_URL.indexOf('?') > -1 ? '&' : '?') + 'cb=' + Date.now();
+    fetch(url).then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function(text){
+      var data = dataFromRows(csvToObjects(text));
+      if (!data.materials.length) throw new Error('sin materiales en la hoja');
+
+      MATERIALS = data.materials;
+      if (!MATERIALS.some(function(m){ return m.id === state.material; })) state.material = MATERIALS[0].id;
+
+      if (data.options.kerf != null){ state.kerf = data.options.kerf; document.getElementById('kerf').value = state.kerf; }
+      if (data.options.cutPrice != null){ state.cutPrice = data.options.cutPrice; document.getElementById('precioCorte').value = state.cutPrice; }
+      if (data.options.bandPrice != null){ state.bandPrice = data.options.bandPrice; document.getElementById('precioCanto').value = state.bandPrice; }
+
+      renderMaterials();
+      recalc();
+      setSheetStatus('Precios actualizados desde la planilla de Socomade.');
+    }).catch(function(){
+      // sin link configurado, o la hoja no cargó: seguimos con los precios de referencia
+      setSheetStatus('Precios de referencia para esta demo. Aún no conectada a una planilla.');
+    });
+  }
+
   renderCats();
   renderMaterials();
   renderRows();
   recalc();
+  loadFromSheet();
 })();
 </script>

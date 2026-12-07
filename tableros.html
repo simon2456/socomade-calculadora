@@ -1,0 +1,643 @@
+<title>Tableros Socomade</title>
+<style>
+/*
+  Layout concept: a faithful rebuild of socomade.cl's real shell (white header,
+  dark-green page-title band, light content) with one new centerpiece: the
+  cutting calculator lives inside the Tableros page itself, right where the
+  category cards used to just link out to WhatsApp.
+  Palette and type pulled directly from the live site's CSS variables and
+  Google Fonts (Roboto / Roboto Slab) — deliberately single-theme (light),
+  since the brand itself has no dark mode.
+*/
+:root{
+  --green:#225025;
+  --green-ink:#122a13;
+  --orange:#E96120;
+  --bg:#FAFBFC;
+  --bg-alt:#f2f5f7;
+  --border:#e1e8ed;
+  --white:#ffffff;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--green-ink);font-family:'Roboto',Arial,sans-serif;font-size:15.5px;line-height:1.65}
+h1,h2,h3,h4{font-family:'Roboto Slab',Georgia,serif;color:var(--green);font-weight:700;margin:0;text-wrap:balance}
+a{color:var(--orange)}
+.mono{font-family:'Roboto Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+img{max-width:100%;display:block}
+button{font-family:inherit}
+
+.container{max-width:1180px;margin:0 auto;padding-inline:20px}
+
+/* header */
+header.site{background:var(--white);border-bottom:1px solid var(--border)}
+.site-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
+.logo-link img{height:46px;width:auto}
+nav.main-nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+nav.main-nav a{font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em;color:var(--green-ink);text-decoration:none}
+nav.main-nav a.active,nav.main-nav a:hover{color:var(--orange)}
+.cta-wa{display:inline-flex;align-items:center;gap:7px;background:var(--orange);color:var(--white)!important;border-radius:6px;padding:9px 16px;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;text-decoration:none;white-space:nowrap}
+.cta-wa:hover{background:#d2551c}
+@media (max-width:760px){ nav.main-nav{display:none} }
+
+/* page title band */
+.page-title{background:var(--green);color:var(--white);padding-block:34px}
+.breadcrumb{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:#bcd0bd;margin-bottom:8px}
+.page-title h1{color:var(--white);font-size:clamp(28px,4.4vw,42px)}
+.page-title p{max-width:62ch;color:#dce9dd;margin-top:8px;font-size:14.5px}
+
+/* category cards */
+.section{padding-block:40px}
+.section h2{font-size:22px;margin-bottom:6px}
+.section .lede{color:#55624f;max-width:60ch;margin-bottom:22px;font-size:14px}
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media (max-width:860px){.cats{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:460px){.cats{grid-template-columns:1fr}}
+.cat-card{background:var(--white);border:1px solid var(--border);border-radius:10px;overflow:hidden;text-align:left;cursor:pointer;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.cat-card:hover{border-color:var(--orange);box-shadow:0 6px 18px rgba(34,80,37,.08)}
+.cat-card img{width:100%;height:96px;object-fit:cover}
+.cat-body{padding:12px 14px 14px}
+.cat-body b{display:block;color:var(--green);font-size:14px;margin-bottom:4px}
+.cat-body span{font-size:12px;color:#5f6b5a;line-height:1.5}
+
+/* calculator section */
+.calc-wrap{background:var(--bg-alt);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.calc-head{margin-bottom:22px}
+.calc-head .eyebrow{color:var(--orange);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.calc-head h2{font-size:26px;margin-top:4px}
+.calc-head p{color:#55624f;max-width:66ch;margin-top:8px;font-size:14.5px}
+
+.grid{display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+.card{background:var(--white);border:1px solid var(--border);border-radius:12px;padding:18px}
+.card + .card{margin-top:14px}
+.card h3{font-size:13px;color:var(--green);letter-spacing:.04em;margin-bottom:12px;text-transform:uppercase;font-family:'Roboto',Arial,sans-serif;font-weight:700}
+
+.materials{display:flex;flex-direction:column;gap:8px}
+.mat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;background:var(--white);transition:border-color .15s,background .15s}
+.mat:hover{border-color:var(--orange)}
+.mat.active{border-color:var(--orange);background:#fdf0e8}
+.mat-name{font-weight:600;font-size:13.5px;color:var(--green-ink)}
+.mat-dims{grid-column:1;font-size:12px;color:#7a8575}
+.mat-price{grid-row:1/3;font-size:14px;align-self:center;white-space:nowrap;color:var(--green)}
+.note{font-size:11.5px;color:#7a8575;margin-top:10px;line-height:1.5}
+
+.piece-row{display:grid;grid-template-columns:1fr 64px 64px 52px 28px;gap:6px;align-items:center;margin-bottom:6px}
+.col-h{display:grid;grid-template-columns:1fr 64px 64px 52px 28px;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#8a9484;margin-bottom:6px}
+input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--green-ink);padding:7px 8px;font-size:13px;font-family:'Roboto Mono',monospace;width:100%;min-width:0}
+input[type=text]{font-family:inherit}
+input:focus{outline:2px solid var(--orange);outline-offset:1px}
+.rm-btn{background:none;border:1px solid var(--border);border-radius:6px;color:#b23b2e;cursor:pointer;height:30px;font-size:14px;line-height:1}
+.add-btn{margin-top:4px;width:100%;background:var(--bg);border:1px dashed var(--border);border-radius:8px;padding:9px;font-size:13px;color:var(--green-ink);cursor:pointer}
+.add-btn:hover{border-color:var(--orange);color:var(--orange)}
+.example-badge{display:inline-block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--orange);border:1px solid var(--orange);border-radius:999px;padding:3px 9px;margin-bottom:10px}
+
+.opt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.opt-row:last-child{border-bottom:none}
+.opt-label{font-size:13px}
+.opt-label small{display:block;color:#7a8575;font-size:11.5px;margin-top:2px}
+.opt-price{width:84px;text-align:right}
+.switch{position:relative;width:38px;height:22px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;background:var(--border);border-radius:999px;transition:background .15s}
+.switch .thumb{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--white);transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked + .track{background:var(--green)}
+.switch input:checked + .track + .thumb{transform:translateX(16px)}
+.kerf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:4px}
+.kerf-row input{width:70px;text-align:right}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.stat.highlight{background:var(--green);border-color:var(--green);color:var(--white)}
+.stat-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:#7a8575}
+.stat.highlight .stat-label{color:#cfe0cf}
+.stat-value{font-family:'Roboto Slab',Georgia,serif;font-size:24px;line-height:1.15;margin-top:3px;color:var(--green-ink);font-variant-numeric:tabular-nums}
+.stat.highlight .stat-value{color:var(--white)}
+.stat-value.small{font-size:16px;font-family:'Roboto Mono',monospace;font-weight:600}
+.stat-sub{font-size:11px;color:#7a8575;margin-top:2px}
+.stat.highlight .stat-sub{color:#cfe0cf}
+
+.warn{display:flex;gap:8px;align-items:flex-start;background:#f8e2de;border:1px solid #b23b2e;color:#8a2d22;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:16px}
+
+.sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.sheet-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:12px}
+.sheet-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.sheet-head b{font-family:'Roboto Slab',Georgia,serif;font-size:15px;color:var(--green)}
+.sheet-head span{font-size:11px;color:#7a8575}
+svg.sheet{width:100%;height:auto;display:block;background:var(--bg-alt);border-radius:6px;aspect-ratio:var(--ar,1520/2440)}
+.piece-rect text{font-family:'Roboto Mono',monospace;fill:var(--green-ink)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:14px 0 18px;font-size:12px}
+.legend-item{display:flex;align-items:center;gap:6px}
+.swatch{width:11px;height:11px;border-radius:3px;flex:none}
+
+/* how it works */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media (max-width:760px){.steps{grid-template-columns:1fr}}
+.step{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:18px}
+.step b.num{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--orange);color:var(--white);align-items:center;justify-content:center;font-size:13px;font-weight:700;margin-bottom:10px}
+.step h4{font-size:15px;color:var(--green);margin-bottom:6px}
+.step p{font-size:13.5px;color:#55624f}
+
+/* footer */
+footer.site{background:var(--green);color:#cfe0cf}
+.footer-top{padding-block:34px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:28px}
+@media (max-width:760px){.footer-top{grid-template-columns:1fr}}
+.footer-top h4{color:var(--white);font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px;font-family:'Roboto',Arial,sans-serif}
+.footer-top p,.footer-top a{color:#cfe0cf;font-size:13.5px;text-decoration:none;line-height:1.9}
+.footer-top a:hover{color:var(--white)}
+.footer-bottom{border-top:1px solid #345c36;padding-block:16px;font-size:12px;color:#aec5af;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Slab:wght@600;700&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<header class="site">
+  <div class="container site-row">
+    <a class="logo-link" href="#"><img src="assets/logo.png" alt="Socomade"></a>
+    <nav class="main-nav">
+      <a href="#">Inicio</a>
+      <a href="#" class="active">Tableros</a>
+      <a href="#">Durolac</a>
+      <a href="#">Nosotros</a>
+      <a href="#">Contacto</a>
+    </nav>
+    <a class="cta-wa" href="https://wa.me/56322250141" target="_blank" rel="noopener">Cotizar por WhatsApp</a>
+  </div>
+</header>
+
+<div class="page-title">
+  <div class="container">
+    <div class="breadcrumb">Inicio / Tableros</div>
+    <h1>Tableros</h1>
+    <p>Melaminas, terciados, MDF y Durolac para tu proyecto. Elige el tablero y las medidas que necesitas y cotiza al instante, sin esperar una respuesta por WhatsApp.</p>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+    <h2>Explora por tipo de tablero</h2>
+    <p class="lede">Las cuatro familias del catálogo. Elige una para partir tu cotización con ese material ya seleccionado.</p>
+    <div class="cats" id="cats"></div>
+  </div>
+</section>
+
+<section class="calc-wrap section">
+  <div class="container">
+    <div class="calc-head">
+      <div class="eyebrow">Cotizador en línea</div>
+      <h2>Calculadora de corte</h2>
+      <p>Ingresa las piezas que necesitas (ancho, alto, cantidad) y la calculadora resuelve cuántas planchas comprar, con el diagrama de corte y el costo total.</p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>1 · Tipo de tablero</h3>
+          <div class="materials" id="materials"></div>
+          <p class="note" id="sheetStatus">Precios de referencia para esta demo.</p>
+        </div>
+
+        <div class="card">
+          <h3>2 · Lista de corte</h3>
+          <span class="example-badge">Ejemplo precargado</span>
+          <div class="col-h"><span>Pieza</span><span>Ancho</span><span>Alto</span><span>Cant.</span><span></span></div>
+          <div id="pieceRows"></div>
+          <button class="add-btn" id="addPiece" type="button">+ Agregar pieza</button>
+        </div>
+
+        <div class="card">
+          <h3>3 · Opciones</h3>
+          <div class="kerf-row">
+            <label class="opt-label" for="kerf">Grosor de sierra (kerf)<small>Espacio que pierde cada corte</small></label>
+            <input type="number" id="kerf" class="mono" value="3" min="0" max="10" step="1">
+          </div>
+          <div class="opt-row">
+            <label class="opt-label" for="toggleCorte">Servicio de corte<small>Cobro por metro lineal cortado</small></label>
+            <input type="number" id="precioCorte" class="opt-price mono" value="450" min="0" step="10">
+            <label class="switch"><input type="checkbox" id="toggleCorte" checked><span class="track"></span><span class="thumb"></span></label>
+          </div>
+          <div class="opt-row">
+            <label class="opt-label" for="toggleCanto">Tapacanto (cantos)<small>Cobro por metro lineal de canto</small></label>
+            <input type="number" id="precioCanto" class="opt-price mono" value="600" min="0" step="10">
+            <label class="switch"><input type="checkbox" id="toggleCanto"><span class="track"></span><span class="thumb"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" id="warnCard" hidden></div>
+
+        <div class="card">
+          <h3>Resumen</h3>
+          <div class="stats" id="stats"></div>
+        </div>
+
+        <div class="card">
+          <h3>Diagrama de corte</h3>
+          <div class="legend" id="legend"></div>
+          <div class="sheets" id="sheets"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <h2>Cómo funciona</h2>
+    <p class="lede">De la medida al pedido, en un solo paso.</p>
+    <div class="steps">
+      <div class="step"><b class="num">1</b><h4>Elige tu tablero</h4><p>Material, espesor y tamaño de plancha disponible.</p></div>
+      <div class="step"><b class="num">2</b><h4>Ingresa tus medidas</h4><p>Ancho, alto y cantidad de cada pieza que necesitas.</p></div>
+      <div class="step"><b class="num">3</b><h4>Recibe tu cotización</h4><p>Planchas necesarias, diagrama de corte y total, al instante.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="container footer-top">
+    <div>
+      <h4>Socomade</h4>
+      <p>Distribuidor de tableros melamínicos, terciados, MDF y Durolac en Valparaíso.</p>
+    </div>
+    <div>
+      <h4>Tableros</h4>
+      <a href="#">Melaminas</a><br>
+      <a href="#">Terciados y Pino Finger</a><br>
+      <a href="#">MDF</a><br>
+      <a href="#">Durolac</a>
+    </div>
+    <div>
+      <h4>Contacto</h4>
+      <a href="https://wa.me/56322250141" target="_blank" rel="noopener">+56 32 225 0141</a><br>
+      <a href="#">Valparaíso, Chile</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© Socomade</span>
+    <span>Rediseño y calculadora: propuesta de Simón Yáñez</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ============================================================
+  // Conectar la calculadora a la planilla de precios (Google Sheets):
+  // 1) Sube tableros-precios.xlsx a Google Sheets.
+  // 2) Archivo > Compartir > Publicar en la web > elige la hoja
+  //    "precios" (no "Documento entero") > formato CSV > Publicar.
+  // 3) Pega aquí abajo el link que entrega Google, entre las comillas.
+  // Mientras esto quede vacío, o si la hoja no carga, la calculadora
+  // sigue funcionando con los precios de referencia de más abajo.
+  // ============================================================
+  var SHEET_CSV_URL = "";
+
+  var MATERIALS = [
+    { id:'melamina15', name:'Melamina Ecoplus 15 mm', w:1520, h:2440, price:36990, cat:'melamina' },
+    { id:'mdf18',       name:'MDF Trupán 18 mm',        w:1520, h:2440, price:42990, cat:'mdf' },
+    { id:'terciado15',  name:'Terciado Estructural 15 mm', w:1220, h:2440, price:28500, cat:'terciado' },
+    { id:'osb11',       name:'OSB 11 mm',               w:1220, h:2440, price:19900, cat:'terciado' },
+    { id:'durolac18',   name:'Durolac Melamínico 18 mm', w:1520, h:2440, price:39900, cat:'durolac' }
+  ];
+
+  var CATEGORIES = [
+    { key:'melamina', name:'Melaminas', img:'assets/melamina-cerezo.jpg', desc:'Tendencias Textil, Unicolor y símil madera. Arauco y Vesto.' },
+    { key:'terciado',  name:'Terciados y Pino Finger', img:'assets/terciado-estructural.jpg', desc:'Estructural, Multiuso, Ranurado Colonial y OSB.' },
+    { key:'mdf',       name:'MDF', img:'assets/mdf-trupan.jpg', desc:'Trupán en todos los espesores, liso y melamínico.' },
+    { key:'durolac',   name:'Durolac', img:'assets/durolac-roble-dakar.jpg', desc:'Tableros terminados en 12 colores, listos para instalar.' }
+  ];
+
+  var PALETTE = ['#225025','#E96120','#6E8FAE','#9A5B8F','#B2542E','#5C7A3A','#7C6A9C'];
+
+  var state = {
+    material: MATERIALS[0].id,
+    kerf: 3,
+    cutOn: true,
+    cutPrice: 450,
+    bandOn: false,
+    bandPrice: 600,
+    pieces: [
+      { id:1, label:'Lateral mueble', w:580, h:720, qty:4 },
+      { id:2, label:'Repisa',         w:580, h:300, qty:6 },
+      { id:3, label:'Puerta',         w:396, h:720, qty:2 },
+      { id:4, label:'Fondo',          w:580, h:720, qty:2 }
+    ]
+  };
+  var nextId = 5;
+
+  function clp(n){
+    return new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n);
+  }
+
+  // ---------- nesting ----------
+  function nest(pieces, sheetW, sheetH, kerf){
+    var instances = [];
+    var errors = [];
+    pieces.forEach(function(p, pi){
+      for (var i=0;i<p.qty;i++){
+        var ew0=p.w+kerf, eh0=p.h+kerf;
+        var ew1=p.h+kerf, eh1=p.w+kerf;
+        var fits0 = ew0<=sheetW && eh0<=sheetH;
+        var fits1 = ew1<=sheetW && eh1<=sheetH;
+        if(!fits0 && !fits1){ errors.push(p.label||('Pieza '+(pi+1))); continue; }
+        var ew,eh;
+        if(fits0 && fits1){ if(eh0<=eh1){ew=ew0;eh=eh0;} else {ew=ew1;eh=eh1;} }
+        else if(fits0){ ew=ew0; eh=eh0; }
+        else { ew=ew1; eh=eh1; }
+        instances.push({ w:p.w, h:p.h, ew:ew, eh:eh, label:p.label||('Pieza '+(pi+1)), pieceIndex:pi });
+      }
+    });
+    instances.sort(function(a,b){ return b.eh - a.eh; });
+
+    var sheets = [];
+    function newSheet(){ return { shelves:[], usedH:0 }; }
+    sheets.push(newSheet());
+
+    instances.forEach(function(inst){
+      var placed=false;
+      for (var s=0;s<sheets.length && !placed;s++){
+        var sh = sheets[s];
+        for (var k=0;k<sh.shelves.length;k++){
+          var shelf = sh.shelves[k];
+          if (shelf.usedW + inst.ew <= sheetW+1e-6 && inst.eh <= shelf.h+1e-6){
+            shelf.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:shelf.usedW,y:shelf.y });
+            shelf.usedW += inst.ew;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if(!placed){
+        var last = sheets[sheets.length-1];
+        if (last.usedH + inst.eh <= sheetH+1e-6){
+          var shelf1 = { y:last.usedH, h:inst.eh, usedW:inst.ew, items:[] };
+          shelf1.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:shelf1.y });
+          last.shelves.push(shelf1);
+          last.usedH += inst.eh;
+        } else {
+          var s2 = newSheet();
+          var shelf2 = { y:0, h:inst.eh, usedW:inst.ew, items:[] };
+          shelf2.items.push({ w:inst.w,h:inst.h,ew:inst.ew,eh:inst.eh,label:inst.label,pieceIndex:inst.pieceIndex,x:0,y:0 });
+          s2.shelves.push(shelf2);
+          s2.usedH = inst.eh;
+          sheets.push(s2);
+        }
+      }
+    });
+
+    return { sheets:sheets, errors:errors };
+  }
+
+  // ---------- render: category cards ----------
+  var catsEl = document.getElementById('cats');
+  function renderCats(){
+    catsEl.innerHTML = '';
+    CATEGORIES.forEach(function(c){
+      var div = document.createElement('div');
+      div.className = 'cat-card';
+      div.innerHTML = '<img src="'+c.img+'" alt="'+c.name+'">'+
+        '<div class="cat-body"><b>'+c.name+'</b><span>'+c.desc+'</span></div>';
+      div.addEventListener('click', function(){
+        var firstMatch = MATERIALS.find(function(m){ return m.cat===c.key; });
+        if (firstMatch) { state.material = firstMatch.id; renderMaterials(); recalc(); }
+        document.querySelector('.calc-wrap').scrollIntoView({behavior:'smooth', block:'start'});
+      });
+      catsEl.appendChild(div);
+    });
+  }
+
+  // ---------- render: materials ----------
+  var materialsEl = document.getElementById('materials');
+  function renderMaterials(){
+    materialsEl.innerHTML = '';
+    MATERIALS.forEach(function(m){
+      var div = document.createElement('div');
+      div.className = 'mat' + (m.id===state.material ? ' active' : '');
+      div.setAttribute('role','button');
+      div.tabIndex = 0;
+      div.innerHTML = '<span class="mat-name">'+m.name+'</span>'+
+        '<span class="mat-price mono">'+clp(m.price)+'</span>'+
+        '<span class="mat-dims mono">'+m.w+' × '+m.h+' mm</span>';
+      div.addEventListener('click', function(){ state.material = m.id; renderMaterials(); recalc(); });
+      materialsEl.appendChild(div);
+    });
+  }
+
+  // ---------- render: piece rows ----------
+  var rowsEl = document.getElementById('pieceRows');
+  function renderRows(){
+    rowsEl.innerHTML = '';
+    state.pieces.forEach(function(p){
+      var row = document.createElement('div');
+      row.className = 'piece-row';
+      row.innerHTML =
+        '<input type="text" data-field="label" value="'+p.label.replace(/"/g,'&quot;')+'">' +
+        '<input type="number" class="mono" data-field="w" value="'+p.w+'" min="1">' +
+        '<input type="number" class="mono" data-field="h" value="'+p.h+'" min="1">' +
+        '<input type="number" class="mono" data-field="qty" value="'+p.qty+'" min="1">' +
+        '<button class="rm-btn" type="button" title="Quitar">×</button>';
+      var inputs = row.querySelectorAll('input');
+      inputs.forEach(function(inp){
+        inp.addEventListener('input', function(){
+          var field = inp.getAttribute('data-field');
+          var val = (field==='label') ? inp.value : Math.max(1, parseFloat(inp.value)||0);
+          p[field] = val;
+          recalc();
+        });
+      });
+      row.querySelector('.rm-btn').addEventListener('click', function(){
+        state.pieces = state.pieces.filter(function(x){ return x.id!==p.id; });
+        renderRows();
+        recalc();
+      });
+      rowsEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('addPiece').addEventListener('click', function(){
+    state.pieces.push({ id:nextId++, label:'Pieza nueva', w:300, h:300, qty:1 });
+    renderRows();
+    recalc();
+  });
+
+  // ---------- options wiring ----------
+  document.getElementById('kerf').addEventListener('input', function(e){ state.kerf = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+  document.getElementById('toggleCorte').addEventListener('change', function(e){ state.cutOn = e.target.checked; recalc(); });
+  document.getElementById('precioCorte').addEventListener('input', function(e){ state.cutPrice = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+  document.getElementById('toggleCanto').addEventListener('change', function(e){ state.bandOn = e.target.checked; recalc(); });
+  document.getElementById('precioCanto').addEventListener('input', function(e){ state.bandPrice = Math.max(0, parseFloat(e.target.value)||0); recalc(); });
+
+  // ---------- results ----------
+  var statsEl = document.getElementById('stats');
+  var sheetsEl = document.getElementById('sheets');
+  var legendEl = document.getElementById('legend');
+  var warnCard = document.getElementById('warnCard');
+
+  function statTile(label, value, sub, highlight){
+    var d = document.createElement('div');
+    d.className = 'stat' + (highlight ? ' highlight' : '');
+    d.innerHTML = '<div class="stat-label">'+label+'</div><div class="stat-value'+(String(value).length>6?' small':'')+'">'+value+'</div>'+(sub?'<div class="stat-sub">'+sub+'</div>':'');
+    return d;
+  }
+
+  function recalc(){
+    var material = MATERIALS.find(function(m){ return m.id===state.material; });
+    var validPieces = state.pieces.filter(function(p){ return p.w>0 && p.h>0 && p.qty>0; });
+    var result = nest(validPieces, material.w, material.h, state.kerf);
+
+    if (result.errors.length){
+      warnCard.hidden = false;
+      warnCard.innerHTML = '<div class="warn">⚠ Estas piezas no caben en ningún sentido dentro de la plancha elegida: <b>'+result.errors.join(', ')+'</b>. Prueba un tablero de mayor tamaño o reduce la medida.</div>';
+    } else {
+      warnCard.hidden = true;
+      warnCard.innerHTML = '';
+    }
+
+    var sheetsNeeded = result.sheets.length;
+    var sheetsCost = sheetsNeeded * material.price;
+
+    var cutMeters = 0;
+    validPieces.forEach(function(p){ cutMeters += 2*(p.w+p.h)/1000 * p.qty; });
+    var cutCost = state.cutOn ? cutMeters * state.cutPrice : 0;
+    var bandCost = state.bandOn ? cutMeters * state.bandPrice : 0;
+    var total = sheetsCost + cutCost + bandCost;
+
+    var usefulArea = validPieces.reduce(function(a,p){ return a + p.w*p.h*p.qty; }, 0);
+    var totalArea = sheetsNeeded * material.w * material.h;
+    var waste = totalArea>0 ? 100*(1-usefulArea/totalArea) : 0;
+
+    statsEl.innerHTML = '';
+    statsEl.appendChild(statTile('Planchas necesarias', sheetsNeeded, material.name, true));
+    statsEl.appendChild(statTile('Costo tableros', clp(sheetsCost)));
+    if (state.cutOn) statsEl.appendChild(statTile('Corte', clp(cutCost), cutMeters.toFixed(1)+' m lineales'));
+    if (state.bandOn) statsEl.appendChild(statTile('Cantos', clp(bandCost), cutMeters.toFixed(1)+' m lineales'));
+    statsEl.appendChild(statTile('Desperdicio', waste.toFixed(0)+'%'));
+    statsEl.appendChild(statTile('Total estimado', clp(total)));
+
+    legendEl.innerHTML = '';
+    validPieces.forEach(function(p, i){
+      var item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = '<span class="swatch" style="background:'+PALETTE[i % PALETTE.length]+'"></span>'+p.label;
+      legendEl.appendChild(item);
+    });
+
+    sheetsEl.innerHTML = '';
+    result.sheets.forEach(function(sheet, si){
+      var card = document.createElement('div');
+      card.className = 'sheet-card';
+      var ar = material.w + '/' + material.h;
+      var rects = '';
+      sheet.shelves.forEach(function(shelf){
+        shelf.items.forEach(function(it){
+          var color = PALETTE[it.pieceIndex % PALETTE.length];
+          var fontSize = Math.max(14, Math.min(it.w, it.h) * 0.11);
+          var showText = (it.w * it.h) > (material.w*material.h*0.01);
+          rects += '<g class="piece-rect">' +
+            '<rect x="'+it.x+'" y="'+it.y+'" width="'+it.w+'" height="'+it.h+'" fill="'+color+'" fill-opacity="0.22" stroke="'+color+'" stroke-width="4"></rect>' +
+            (showText ? '<text x="'+(it.x+it.w/2)+'" y="'+(it.y+it.h/2)+'" font-size="'+fontSize+'" text-anchor="middle" dominant-baseline="middle">'+it.w+'×'+it.h+'</text>' : '') +
+            '</g>';
+        });
+      });
+      card.innerHTML =
+        '<div class="sheet-head"><b>Plancha '+(si+1)+' / '+result.sheets.length+'</b><span class="mono">'+material.w+' × '+material.h+' mm</span></div>' +
+        '<svg class="sheet" style="--ar:'+ar+'" viewBox="0 0 '+material.w+' '+material.h+'" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="0" y="0" width="'+material.w+'" height="'+material.h+'" fill="none" stroke="currentColor" stroke-width="6" opacity="0.4"></rect>' +
+        rects + '</svg>';
+      sheetsEl.appendChild(card);
+    });
+  }
+
+  // ---------- live pricing sheet (CSV) ----------
+  function parseCSV(text){
+    var rows = [], field = '', row = [], inQuotes = false, i = 0;
+    while (i < text.length){
+      var c = text[i];
+      if (inQuotes){
+        if (c === '"'){
+          if (text[i+1] === '"'){ field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"'){ inQuotes = true; i++; continue; }
+      if (c === ','){ row.push(field); field = ''; i++; continue; }
+      if (c === '\r'){ i++; continue; }
+      if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += c; i++;
+    }
+    if (field.length || row.length){ row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function csvToObjects(text){
+    var rows = parseCSV(text).filter(function(r){ return r.some(function(v){ return v.trim() !== ''; }); });
+    if (!rows.length) return [];
+    var headers = rows[0].map(function(h){ return h.trim().toLowerCase(); });
+    return rows.slice(1).map(function(r){
+      var obj = {};
+      headers.forEach(function(h, idx){ obj[h] = (r[idx] !== undefined ? r[idx] : '').trim(); });
+      return obj;
+    });
+  }
+
+  function dataFromRows(objRows){
+    var materials = [];
+    var options = {};
+    objRows.forEach(function(r){
+      if (r.tipo === 'material'){
+        var m = { id:r.id, name:r.nombre, cat:r.categoria, w:parseFloat(r.ancho_mm), h:parseFloat(r.alto_mm), price:parseFloat(r.valor) };
+        if (m.id && m.name && m.w > 0 && m.h > 0 && m.price >= 0) materials.push(m);
+      } else if (r.tipo === 'opcion'){
+        var v = parseFloat(r.valor);
+        if (!isNaN(v)){
+          if (r.id === 'kerf_mm') options.kerf = v;
+          if (r.id === 'precio_corte_m') options.cutPrice = v;
+          if (r.id === 'precio_canto_m') options.bandPrice = v;
+        }
+      }
+    });
+    return { materials: materials, options: options };
+  }
+
+  function setSheetStatus(msg){
+    var el = document.getElementById('sheetStatus');
+    if (el) el.textContent = msg;
+  }
+
+  function loadFromSheet(){
+    if (!SHEET_CSV_URL){ setSheetStatus('Precios de referencia para esta demo. Aún no conectada a una planilla.'); return; }
+    var url = SHEET_CSV_URL + (SHEET_CSV_URL.indexOf('?') > -1 ? '&' : '?') + 'cb=' + Date.now();
+    fetch(url).then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function(text){
+      var data = dataFromRows(csvToObjects(text));
+      if (!data.materials.length) throw new Error('sin materiales en la hoja');
+
+      MATERIALS = data.materials;
+      if (!MATERIALS.some(function(m){ return m.id === state.material; })) state.material = MATERIALS[0].id;
+
+      if (data.options.kerf != null){ state.kerf = data.options.kerf; document.getElementById('kerf').value = state.kerf; }
+      if (data.options.cutPrice != null){ state.cutPrice = data.options.cutPrice; document.getElementById('precioCorte').value = state.cutPrice; }
+      if (data.options.bandPrice != null){ state.bandPrice = data.options.bandPrice; document.getElementById('precioCanto').value = state.bandPrice; }
+
+      renderMaterials();
+      recalc();
+      setSheetStatus('Precios actualizados desde la planilla de Socomade.');
+    }).catch(function(){
+      // sin link configurado, o la hoja no cargó: seguimos con los precios de referencia
+      setSheetStatus('Precios de referencia para esta demo. Aún no conectada a una planilla.');
+    });
+  }
+
+  renderCats();
+  renderMaterials();
+  renderRows();
+  recalc();
+  loadFromSheet();
+})();
+</script>
